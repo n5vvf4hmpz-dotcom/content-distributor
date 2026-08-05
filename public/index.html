@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Content Distribution</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;background:#f0f2f5;color:#1f2937;min-height:100vh}
+.hidden{display:none!important}
+
+/* Lang toggle */
+.lang-toggle{position:fixed;top:16px;right:16px;z-index:999;display:flex;gap:4px;background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.1);overflow:hidden}
+.lang-toggle button{border:none;background:transparent;padding:8px 14px;font-size:13px;cursor:pointer;color:#6b7280;transition:all .15s}
+.lang-toggle button.active{background:#6366f1;color:#fff}
+
+/* User View */
+.user-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.user-card{background:#fff;border-radius:20px;box-shadow:0 4px 24px rgba(0,0,0,.08);max-width:680px;width:100%;overflow:hidden;animation:fadeUp .5s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.user-header{background:linear-gradient(135deg,#6366f1,#8b5cf6);padding:20px 28px;color:#fff;font-size:14px;display:flex;align-items:center;gap:8px}
+.user-header .dot{width:8px;height:8px;border-radius:50%;background:#10b981;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.user-body{padding:36px 28px;text-align:center}
+.content-text{font-size:18px;line-height:1.8;color:#374151;white-space:pre-wrap;word-break:break-word}
+.content-desc{font-size:14px;color:#6b7280;margin-top:12px;line-height:1.6}
+.content-img{max-width:100%;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.1)}
+.content-video{max-width:100%;border-radius:12px;outline:none}
+.video-embed{position:relative;width:100%;padding-bottom:56.25%;border-radius:12px;overflow:hidden}
+.video-embed iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
+.user-footer{padding:0 28px 28px;text-align:center;color:#9ca3af;font-size:13px}
+.user-footer .uid-tag{display:inline-block;margin-top:6px;padding:2px 10px;background:#f3f4f6;border-radius:6px;font-size:12px;color:#9ca3af}
+.loading-spinner{width:48px;height:48px;border:4px solid #e5e7eb;border-top-color:#6366f1;border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 20px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty-state{padding:60px 28px;text-align:center}
+.empty-icon{font-size:48px;margin-bottom:16px}
+.empty-title{font-size:18px;font-weight:600;color:#6b7280;margin-bottom:8px}
+.empty-desc{font-size:14px;color:#9ca3af}
+
+/* Admin View */
+.admin-wrap{min-height:100vh;padding:0}
+.admin-login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.login-card{background:#fff;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,.08);padding:40px;max-width:380px;width:100%;text-align:center}
+.login-card h2{font-size:22px;margin-bottom:8px;color:#1f2937}
+.login-card p{font-size:14px;color:#9ca3af;margin-bottom:24px}
+.login-card input{width:100%;padding:12px 16px;border:2px solid #e5e7eb;border-radius:10px;font-size:15px;margin-bottom:16px;transition:border-color .2s}
+.login-card input:focus{outline:none;border-color:#6366f1}
+.btn{cursor:pointer;border:none;border-radius:10px;padding:12px 24px;font-size:15px;font-weight:500;transition:all .2s}
+.btn-primary{background:#6366f1;color:#fff}
+.btn-primary:hover{background:#4f46e5}
+.btn-danger{background:#ef4444;color:#fff}
+.btn-danger:hover{background:#dc2626}
+.btn-success{background:#10b981;color:#fff}
+.btn-success:hover{background:#059669}
+.btn-sm{padding:6px 14px;font-size:13px;border-radius:8px}
+.btn-ghost{background:transparent;color:#6b7280;border:1px solid #e5e7eb}
+.btn-ghost:hover{background:#f9fafb}
+
+.admin-header{background:#fff;border-bottom:1px solid #e5e7eb;padding:14px 28px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:10}
+.admin-header .title{font-size:18px;font-weight:600;color:#1f2937;flex:1}
+.admin-header .links{display:flex;gap:12px;align-items:center}
+.admin-header a{color:#6366f1;text-decoration:none;font-size:14px;cursor:pointer}
+.admin-header a:hover{text-decoration:underline}
+
+.admin-body{max-width:900px;margin:0 auto;padding:24px 28px}
+.stats-row{display:flex;gap:16px;margin-bottom:24px}
+.stat-card{flex:1;background:#fff;border-radius:12px;padding:20px;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.05)}
+.stat-num{font-size:28px;font-weight:700;color:#1f2937}
+.stat-label{font-size:13px;color:#9ca3af;margin-top:4px}
+.stat-card.assigned .stat-num{color:#10b981}
+.stat-card.remaining .stat-num{color:#f59e0b}
+
+.panel{background:#fff;border-radius:12px;padding:24px;margin-bottom:20px;box-shadow:0 1px 6px rgba(0,0,0,.05)}
+.panel h3{font-size:16px;font-weight:600;margin-bottom:16px;color:#374151}
+.tab-row{display:flex;gap:8px;margin-bottom:16px}
+.tab{padding:8px 18px;border-radius:8px;font-size:14px;cursor:pointer;border:1px solid #e5e7eb;background:#fff;color:#6b7280;transition:all .2s}
+.tab.active{background:#6366f1;color:#fff;border-color:#6366f1}
+.input-row{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.input-row input,.input-row textarea{flex:1;padding:10px 14px;border:1px solid #e5e7eb;border-radius:8px;font-size:14px;font-family:inherit}
+.input-row textarea{min-height:80px;resize:vertical;width:100%}
+.input-row input:focus,.input-row textarea:focus{outline:none;border-color:#6366f1}
+.input-label{font-size:13px;color:#6b7280;margin-bottom:4px;font-weight:500}
+.field-group{margin-bottom:14px}
+.field-group input,.field-group textarea{width:100%;padding:10px 14px;border:1px solid #e5e7eb;border-radius:8px;font-size:14px;font-family:inherit}
+.field-group textarea{min-height:80px;resize:vertical}
+.field-group input:focus,.field-group textarea:focus{outline:none;border-color:#6366f1}
+
+.item-list{display:flex;flex-direction:column;gap:10px}
+.item-row{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#f9fafb;border-radius:10px;border:1px solid #f3f4f6;flex-wrap:wrap}
+.item-row.assigned{background:#f0fdf4;border-color:#bbf7d0}
+.item-row.unassigned{background:#fffbeb;border-color:#fef3c7}
+.item-badge{font-size:12px;padding:3px 10px;border-radius:20px;font-weight:500;white-space:nowrap}
+.badge-text{background:#dbeafe;color:#1e40af}
+.badge-image{background:#f3e8ff;color:#6b21a8}
+.badge-video{background:#fce7f3;color:#9d174d}
+.badge-assigned{background:#d1fae5;color:#065f46}
+.badge-unassigned{background:#fef3c7;color:#92400e}
+.item-content{flex:1;font-size:14px;color:#4b5563;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:300px}
+.item-desc-small{font-size:12px;color:#9ca3af;margin-top:2px}
+.item-meta{font-size:12px;color:#9ca3af;white-space:nowrap}
+.item-uid{font-size:11px;color:#6b7280;font-family:monospace;background:#f3f4f6;padding:2px 6px;border-radius:4px}
+.item-actions{display:flex;gap:6px}
+
+.config-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.config-field{display:flex;flex-direction:column;gap:4px}
+.config-field label{font-size:12px;color:#6b7280;font-weight:500}
+.config-field input{padding:8px 12px;border:1px solid #e5e7eb;border-radius:6px;font-size:13px}
+.config-field input:focus{outline:none;border-color:#6366f1}
+
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:12px 28px;border-radius:10px;font-size:14px;z-index:9999;animation:toastIn .3s ease;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
+
+@media(max-width:600px){
+  .stats-row{flex-direction:column}
+  .item-content{max-width:160px}
+  .admin-header{padding:12px 16px}
+  .admin-body{padding:16px}
+  .config-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- Language Toggle -->
+<div class="lang-toggle">
+  <button id="langZh" onclick="setLang('zh')">中文</button>
+  <button id="langEn" class="active" onclick="setLang('en')">EN</button>
+</div>
+
+<!-- ===== User View ===== -->
+<div id="userView" class="user-wrap">
+  <div class="user-card">
+    <div class="user-header">
+      <span class="dot"></span>
+      <span id="userHeaderTitle">Exclusive Content Distribution</span>
+    </div>
+    <div class="user-body" id="userBody">
+      <div class="loading-spinner"></div>
+      <p style="color:#9ca3af" id="loadingText">Assigning your exclusive content...</p>
+    </div>
+    <div class="user-footer" id="userFooter"></div>
+  </div>
+</div>
+
+<!-- ===== Admin Login ===== -->
+<div id="adminLogin" class="admin-login hidden">
+  <div class="login-card">
+    <h2 id="loginTitle">Admin Panel</h2>
+    <p id="loginDesc">Enter admin password</p>
+    <input type="password" id="adminPwdInput" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn btn-primary" style="width:100%" onclick="doLogin()" id="loginBtn">Login</button>
+  </div>
+</div>
+
+<!-- ===== Admin Panel ===== -->
+<div id="adminPanel" class="admin-wrap hidden">
+  <div class="admin-header">
+    <span class="title" id="adminTitle">Content Distribution Admin</span>
+    <div class="links">
+      <a onclick="location.hash=''" id="userPageLink">User Page</a>
+      <a onclick="doLogout()" id="logoutLink">Logout</a>
+    </div>
+  </div>
+  <div class="admin-body">
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-num" id="statTotal">0</div><div class="stat-label" id="lblTotal">Total</div></div>
+      <div class="stat-card assigned"><div class="stat-num" id="statAssigned">0</div><div class="stat-label" id="lblAssigned">Assigned</div></div>
+      <div class="stat-card remaining"><div class="stat-num" id="statRemaining">0</div><div class="stat-label" id="lblRemaining">Available</div></div>
+    </div>
+
+    <div class="panel">
+      <h3 id="lblAddContent">Add Content</h3>
+      <div class="tab-row">
+        <div class="tab active" data-type="text" onclick="switchTab('text')" id="tabText">Text</div>
+        <div class="tab" data-type="image" onclick="switchTab('image')" id="tabImage">Image</div>
+        <div class="tab" data-type="video" onclick="switchTab('video')" id="tabVideo">Video</div>
+      </div>
+      <div id="addTextPanel">
+        <div class="input-row">
+          <textarea id="textContent" placeholder="Enter text content, one per line (batch supported)" style="min-height:100px"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="addTextItems()" id="btnAddText">Add</button>
+      </div>
+      <div id="addImagePanel" class="hidden">
+        <div class="field-group">
+          <label class="input-label" id="lblImageUrl">Image URL</label>
+          <input type="text" id="imageContent" placeholder="https://...">
+        </div>
+        <div class="field-group">
+          <label class="input-label" id="lblImageDesc">Description (optional)</label>
+          <textarea id="imageDesc" placeholder="Optional description text"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="addMediaItem('image')" id="btnAddImage">Add Image</button>
+      </div>
+      <div id="addVideoPanel" class="hidden">
+        <div class="field-group">
+          <label class="input-label" id="lblVideoUrl">Video URL</label>
+          <input type="text" id="videoContent" placeholder="YouTube / Bilibili / mp4 link">
+        </div>
+        <div class="field-group">
+          <label class="input-label" id="lblVideoDesc">Description (optional)</label>
+          <textarea id="videoDesc" placeholder="Optional description text"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="addMediaItem('video')" id="btnAddVideo">Add Video</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <h3 style="margin:0" id="lblContentList">Content List</h3>
+        <button class="btn btn-danger btn-sm" onclick="resetAll()" id="btnReset">Reset All</button>
+      </div>
+      <div class="item-list" id="itemList">
+        <p style="color:#9ca3af;text-align:center;padding:20px" id="lblNoContent">No content yet</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3 id="lblTextConfig">Frontend Text Config</h3>
+      <p style="font-size:13px;color:#9ca3af;margin-bottom:16px" id="lblConfigTip">Click save after editing, changes apply instantly</p>
+      <div class="config-grid" id="configGrid"></div>
+      <div style="margin-top:16px">
+        <button class="btn btn-success" onclick="saveConfig()" id="btnSaveConfig">Save Config</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== Config =====
+var API_BASE = '';
+var adminToken = sessionStorage.getItem('admin_token') || '';
+
+// ===== i18n =====
+var I18N = {
+  zh: {
+    adminTitle: '内容分配管理后台',
+    loginTitle: '管理后台',
+    loginDesc: '请输入管理密码',
+    loginBtn: '登录',
+    loginPlaceholder: '管理密码',
+    userPageLink: '用户页面',
+    logoutLink: '退出',
+    lblTotal: '总内容数',
+    lblAssigned: '已分配',
+    lblRemaining: '待分配',
+    lblAddContent: '添加内容',
+    tabText: '文本',
+    tabImage: '图片',
+    tabVideo: '视频',
+    lblImageUrl: '图片 URL',
+    lblImageDesc: '文字描述（选填）',
+    lblVideoUrl: '视频 URL',
+    lblVideoDesc: '文字描述（选填）',
+    imagePlaceholder: 'https://...',
+    videoPlaceholder: 'YouTube / B站 / mp4 直链',
+    descPlaceholder: '可选描述文字',
+    textPlaceholder: '输入文本内容，每行一条（支持批量）',
+    btnAddText: '添加',
+    btnAddImage: '添加图片',
+    btnAddVideo: '添加视频',
+    lblContentList: '内容列表',
+    btnReset: '重置全部分配',
+    lblNoContent: '暂无内容',
+    lblTextConfig: '前端文字配置',
+    lblConfigTip: '修改后点击保存，用户页面将实时生效',
+    btnSaveConfig: '保存配置',
+    typeText: '文本',
+    typeImage: '图片',
+    typeVideo: '视频',
+    badgeAssigned: '已分配',
+    badgeUnassigned: '待分配',
+    btnDelete: '删除',
+    confirmDelete: '确认删除这条内容？',
+    confirmReset: '确认重置全部分配？所有用户将需要重新分配内容。',
+    toastAdded: '添加成功',
+    toastDeleted: '已删除',
+    toastReset: '已重置全部分配',
+    toastConfigSaved: '配置已保存',
+    toastWrongPwd: '密码错误',
+    toastError: '操作失败',
+    toastLoginOk: '登录成功',
+    toastEmpty: '请输入内容',
+    retry: '重试',
+    configLabels: {
+      siteTitle: '站点标题',
+      loadingText: '加载中文字',
+      emptyTitle: '空状态标题',
+      emptyDesc: '空状态描述',
+      errorTitle: '错误标题',
+      errorDesc: '错误描述',
+      assignedLabel: '分配时间标签',
+      userLabel: '用户标签',
+      imgFailTitle: '图片失败标题',
+      imgFailDesc: '图片失败描述',
+      videoLinkText: '视频链接文字',
+      allAssignedBadge: '已分配标签',
+      unassignedBadge: '待分配标签'
+    }
+  },
+  en: {
+    adminTitle: 'Content Distribution Admin',
+    loginTitle: 'Admin Panel',
+    loginDesc: 'Enter admin password',
+    loginBtn: 'Login',
+    loginPlaceholder: 'Password',
+    userPageLink: 'User Page',
+    logoutLink: 'Logout',
+    lblTotal: 'Total',
+    lblAssigned: 'Assigned',
+    lblRemaining: 'Available',
+    lblAddContent: 'Add Content',
+    tabText: 'Text',
+    tabImage: 'Image',
+    tabVideo: 'Video',
+    lblImageUrl: 'Image URL',
+    lblImageDesc: 'Description (optional)',
+    lblVideoUrl: 'Video URL',
+    lblVideoDesc: 'Description (optional)',
+    imagePlaceholder: 'https://...',
+    videoPlaceholder: 'YouTube / Bilibili / mp4 link',
+    descPlaceholder: 'Optional description text',
+    textPlaceholder: 'Enter text content, one per line (batch supported)',
+    btnAddText: 'Add',
+    btnAddImage: 'Add Image',
+    btnAddVideo: 'Add Video',
+    lblContentList: 'Content List',
+    btnReset: 'Reset All',
+    lblNoContent: 'No content yet',
+    lblTextConfig: 'Frontend Text Config',
+    lblConfigTip: 'Click save after editing, changes apply instantly',
+    btnSaveConfig: 'Save Config',
+    typeText: 'Text',
+    typeImage: 'Image',
+    typeVideo: 'Video',
+    badgeAssigned: 'Assigned',
+    badgeUnassigned: 'Available',
+    btnDelete: 'Delete',
+    confirmDelete: 'Delete this item?',
+    confirmReset: 'Reset all assignments? Users will need new assignments.',
+    toastAdded: 'Added',
+    toastDeleted: 'Deleted',
+    toastReset: 'All assignments reset',
+    toastConfigSaved: 'Config saved',
+    toastWrongPwd: 'Wrong password',
+    toastError: 'Operation failed',
+    toastLoginOk: 'Login successful',
+    toastEmpty: 'Please enter content',
+    retry: 'Retry',
+    configLabels: {
+      siteTitle: 'Site Title',
+      loadingText: 'Loading Text',
+      emptyTitle: 'Empty State Title',
+      emptyDesc: 'Empty State Description',
+      errorTitle: 'Error Title',
+      errorDesc: 'Error Description',
+      assignedLabel: 'Assigned Time Label',
+      userLabel: 'User Label',
+      imgFailTitle: 'Image Fail Title',
+      imgFailDesc: 'Image Fail Description',
+      videoLinkText: 'Video Link Text',
+      allAssignedBadge: 'Assigned Badge',
+      unassignedBadge: 'Available Badge'
+    }
+  }
+};
+
+// ===== State =====
+var lang = localStorage.getItem('lang_v2') || 'en';
+var adminAuthed = !!adminToken;
+var currentTab = 'text';
+var cloudConfig = {};
+
+// ===== Utils =====
+function toast(msg) {
+  var t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function() { t.remove(); }, 2500);
+}
+function fmtTime(ts) {
+  if (!ts) return '-';
+  var d = new Date(ts);
+  return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+function escapeHtml(s) {
+  var d = document.createElement('div');
+  d.textContent = s || '';
+  return d.innerHTML;
+}
+function escapeAttr(s) {
+  return (s || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function t(key) {
+  return (I18N[lang] && I18N[lang][key]) || (I18N.en[key]) || key;
+}
+function ct(key) {
+  if (!cloudConfig || !cloudConfig[key]) return '';
+  return cloudConfig[key][lang] || cloudConfig[key].en || cloudConfig[key].zh || '';
+}
+
+// ===== Language =====
+function setLang(l, skipRender) {
+  lang = l;
+  localStorage.setItem('lang_v2', l);
+  document.getElementById('langZh').classList.toggle('active', l === 'zh');
+  document.getElementById('langEn').classList.toggle('active', l === 'en');
+  applyI18n();
+  if (skipRender) return;
+  if (location.hash.indexOf('admin') !== -1) {
+    if (adminAuthed) loadAdminData();
+  } else {
+    showUser();
+  }
+}
+
+// ===== API =====
+function api(path, options) {
+  var opts = options || {};
+  opts.credentials = 'include';
+  if (adminToken) {
+    opts.headers = opts.headers || {};
+    opts.headers['Authorization'] = 'Bearer ' + adminToken;
+  }
+  return fetch(API_BASE + path, opts).then(function(resp) {
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return resp.json();
+  });
+}
+function apiPost(path, body) {
+  return api(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+}
+function apiDelete(path) {
+  return api(path, { method: 'DELETE' });
+}
+function apiPut(path, body) {
+  return api(path, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+}
+
+// ===== Apply i18n =====
+function setText(id, text) {
+  var el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+function setPlaceholder(id, text) {
+  var el = document.getElementById(id);
+  if (el) el.placeholder = text;
+}
+function applyI18n() {
+  var m = I18N[lang] || I18N.en;
+  setText('adminTitle', m.adminTitle);
+  setText('loginTitle', m.loginTitle);
+  setText('loginDesc', m.loginDesc);
+  setText('loginBtn', m.loginBtn);
+  setPlaceholder('adminPwdInput', m.loginPlaceholder);
+  setText('userPageLink', m.userPageLink);
+  setText('logoutLink', m.logoutLink);
+  setText('lblTotal', m.lblTotal);
+  setText('lblAssigned', m.lblAssigned);
+  setText('lblRemaining', m.lblRemaining);
+  setText('lblAddContent', m.lblAddContent);
+  setText('tabText', m.tabText);
+  setText('tabImage', m.tabImage);
+  setText('tabVideo', m.tabVideo);
+  setText('lblImageUrl', m.lblImageUrl);
+  setText('lblImageDesc', m.lblImageDesc);
+  setText('lblVideoUrl', m.lblVideoUrl);
+  setText('lblVideoDesc', m.lblVideoDesc);
+  setPlaceholder('imageContent', m.imagePlaceholder);
+  setPlaceholder('videoContent', m.videoPlaceholder);
+  setPlaceholder('imageDesc', m.descPlaceholder);
+  setPlaceholder('videoDesc', m.descPlaceholder);
+  setPlaceholder('textContent', m.textPlaceholder);
+  setText('btnAddText', m.btnAddText);
+  setText('btnAddImage', m.btnAddImage);
+  setText('btnAddVideo', m.btnAddVideo);
+  setText('lblContentList', m.lblContentList);
+  setText('btnReset', m.btnReset);
+  setText('lblNoContent', m.lblNoContent);
+  setText('lblTextConfig', m.lblTextConfig);
+  setText('lblConfigTip', m.lblConfigTip);
+  setText('btnSaveConfig', m.btnSaveConfig);
+  setText('userHeaderTitle', ct('siteTitle') || (lang === 'en' ? 'Exclusive Content Distribution' : '专属内容分配系统'));
+  setText('loadingText', ct('loadingText') || (lang === 'en' ? 'Assigning your exclusive content...' : '正在为你分配专属内容...'));
+}
+
+// ===== Routing =====
+function route() {
+  var hash = location.hash.replace('#', '').replace('/', '');
+  if (hash === 'admin') {
+    showAdmin();
+  } else {
+    showUser();
+  }
+}
+window.addEventListener('hashchange', route);
+
+// ===== User View =====
+function showUser() {
+  document.getElementById('userView').classList.remove('hidden');
+  document.getElementById('adminLogin').classList.add('hidden');
+  document.getElementById('adminPanel').classList.add('hidden');
+
+  var body = document.getElementById('userBody');
+  body.innerHTML = '<div class="loading-spinner"></div><p style="color:#9ca3af">' + escapeHtml(ct('loadingText') || (lang === 'en' ? 'Assigning your exclusive content...' : '正在为你分配专属内容...')) + '</p>';
+  document.getElementById('userFooter').innerHTML = '';
+  applyI18n();
+
+  fetch(API_BASE + '/api/assign', { credentials: 'include' })
+    .then(function(resp) { return resp.json(); })
+    .then(function(data) {
+      cloudConfig = data.config || {};
+      applyI18n();
+
+      if (data.type === 'empty') {
+        var et = ct('emptyTitle') || (lang === 'en' ? 'All Content Distributed' : '内容已全部分配完毕');
+        var ed = ct('emptyDesc') || (lang === 'en' ? 'All exclusive content has been claimed' : '所有专属内容都已被领取');
+        body.innerHTML = '<div class="empty-state"><div class="empty-icon">🎉</div><div class="empty-title">' + escapeHtml(et) + '</div><div class="empty-desc">' + escapeHtml(ed) + '</div></div>';
+      } else {
+        renderUserContent(data);
+      }
+    })
+    .catch(function(e) {
+      var et = ct('errorTitle') || (lang === 'en' ? 'Loading Failed' : '加载失败');
+      var ed = ct('errorDesc') || (lang === 'en' ? 'Please refresh and try again' : '请稍后刷新重试');
+      var retryText = t('retry');
+      body.innerHTML = '<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">' + escapeHtml(et) + '</div><div class="empty-desc">' + escapeHtml(ed) + '</div><button class="btn btn-primary" style="margin-top:16px" onclick="showUser()">' + escapeHtml(retryText) + '</button></div>';
+      console.error('showUser error:', e);
+    });
+}
+
+function renderUserContent(data) {
+  var body = document.getElementById('userBody');
+  var footer = document.getElementById('userFooter');
+  var html = '';
+
+  if (data.type === 'text') {
+    html = '<div class="content-text">' + escapeHtml(data.content) + '</div>';
+  } else if (data.type === 'image') {
+    var imgSrc = data.content;
+    if (imgSrc.indexOf('http') !== 0 && imgSrc.indexOf('/uploads/') === 0) {
+      imgSrc = API_BASE + imgSrc;
+    }
+    html = '<img class="content-img" id="contentImg" src="' + escapeAttr(imgSrc) + '" alt="">';
+    if (data.description) {
+      html += '<div class="content-desc">' + escapeHtml(data.description) + '</div>';
+    }
+  } else if (data.type === 'video') {
+    html = renderVideo(data.content);
+    if (data.description) {
+      html += '<div class="content-desc">' + escapeHtml(data.description) + '</div>';
+    }
+  }
+
+  body.innerHTML = html;
+
+  if (data.type === 'image') {
+    var img = document.getElementById('contentImg');
+    if (img) {
+      var failT = ct('imgFailTitle') || (lang === 'en' ? 'Image Load Failed' : '图片加载失败');
+      img.onerror = function() {
+        body.innerHTML = '<div class="empty-state"><div class="empty-icon">🖼️</div><div class="empty-title">' + escapeHtml(failT) + '</div></div>';
+      };
+    }
+  }
+
+  var lbl = ct('assignedLabel') || (lang === 'en' ? 'Assigned at' : '分配时间');
+  footer.innerHTML = lbl + ': ' + fmtTime(data.assignedAt) + '<br><span class="uid-tag">ID: ' + escapeHtml(data.userId || '') + '</span>';
+}
+
+function renderVideo(url) {
+  var ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]+)/);
+  if (ytMatch) {
+    return '<div class="video-embed"><iframe src="https://www.youtube.com/embed/' + ytMatch[1] + '" allowfullscreen allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture"></iframe></div>';
+  }
+  var biliMatch = url.match(/bilibili\.com\/video\/(BV[\w]+)/);
+  if (biliMatch) {
+    return '<div class="video-embed"><iframe src="https://player.bilibili.com/player.html?bvid=' + biliMatch[1] + '&high_quality=1" allowfullscreen scrolling="no" border="0" frameborder="no" framespacing="0"></iframe></div>';
+  }
+  if (/\.(mp4|webm|ogg)(\?|$)/i.test(url)) {
+    var vsrc = url;
+    if (vsrc.indexOf('http') !== 0 && vsrc.indexOf('/uploads/') === 0) {
+      vsrc = API_BASE + vsrc;
+    }
+    return '<video class="content-video" src="' + escapeAttr(vsrc) + '" controls></video>';
+  }
+  var linkText = ct('videoLinkText') || (lang === 'en' ? 'Click to view video' : '点击查看视频');
+  return '<a href="' + escapeAttr(url) + '" target="_blank" style="color:#6366f1;font-size:16px;">' + escapeHtml(linkText) + '</a>';
+}
+
+// ===== Admin View =====
+function showAdmin() {
+  document.getElementById('userView').classList.add('hidden');
+  if (adminAuthed) {
+    document.getElementById('adminLogin').classList.add('hidden');
+    document.getElementById('adminPanel').classList.remove('hidden');
+    applyI18n();
+    loadAdminData();
+  } else {
+    document.getElementById('adminLogin').classList.remove('hidden');
+    document.getElementById('adminPanel').classList.add('hidden');
+    applyI18n();
+  }
+}
+
+function doLogin() {
+  var pwd = document.getElementById('adminPwdInput').value;
+  apiPost('/api/admin/login', { password: pwd })
+    .then(function(data) {
+      if (data.token) {
+        adminToken = data.token;
+        adminAuthed = true;
+        sessionStorage.setItem('admin_token', adminToken);
+        toast(t('toastLoginOk'));
+        showAdmin();
+      } else {
+        toast(t('toastWrongPwd'));
+      }
+    })
+    .catch(function() {
+      toast(t('toastWrongPwd'));
+    });
+}
+
+function doLogout() {
+  adminToken = '';
+  adminAuthed = false;
+  sessionStorage.removeItem('admin_token');
+  location.hash = '';
+}
+
+function switchTab(type) {
+  currentTab = type;
+  document.querySelectorAll('.tab').forEach(function(el) {
+    el.classList.toggle('active', el.dataset.type === type);
+  });
+  document.getElementById('addTextPanel').classList.toggle('hidden', type !== 'text');
+  document.getElementById('addImagePanel').classList.toggle('hidden', type !== 'image');
+  document.getElementById('addVideoPanel').classList.toggle('hidden', type !== 'video');
+}
+
+function loadAdminData() {
+  api('/api/admin/items')
+    .then(function(data) {
+      var items = data.items || [];
+      var stats = data.stats || {};
+      document.getElementById('statTotal').textContent = stats.total || 0;
+      document.getElementById('statAssigned').textContent = stats.assigned || 0;
+      document.getElementById('statRemaining').textContent = stats.remaining || 0;
+
+      var list = document.getElementById('itemList');
+      if (items.length === 0) {
+        list.innerHTML = '<p style="color:#9ca3af;text-align:center;padding:20px">' + escapeHtml(t('lblNoContent')) + '</p>';
+      } else {
+        list.innerHTML = items.map(function(item) {
+          var typeLabel = { text: t('typeText'), image: t('typeImage'), video: t('typeVideo') }[item.type] || item.type;
+          var contentPreview = item.type === 'text'
+            ? (item.content || '').slice(0, 60) + ((item.content || '').length > 60 ? '...' : '')
+            : (item.content || '').slice(0, 50) + ((item.content || '').length > 50 ? '...' : '');
+          var assignedBadge = item.assignedTo ? t('badgeAssigned') : t('badgeUnassigned');
+          var badgeClass = item.assignedTo ? 'badge-assigned' : 'badge-unassigned';
+          var uidDisplay = item.assignedTo ? '<span class="item-uid">' + escapeHtml(item.assignedTo.slice(0, 12)) + '</span>' : '<span class="item-meta">-</span>';
+          var descSmall = item.description ? '<div class="item-desc-small">' + escapeHtml(item.description.slice(0, 40)) + (item.description.length > 40 ? '...' : '') + '</div>' : '';
+          return '<div class="item-row ' + (item.assignedTo ? 'assigned' : 'unassigned') + '">' +
+            '<span class="item-badge badge-' + item.type + '">' + typeLabel + '</span>' +
+            '<span class="item-badge ' + badgeClass + '">' + assignedBadge + '</span>' +
+            '<div style="flex:1;min-width:120px"><div class="item-content" title="' + escapeAttr(item.content) + '">' + escapeHtml(contentPreview) + '</div>' + descSmall + '</div>' +
+            uidDisplay +
+            '<span class="item-meta">' + fmtTime(item.assignedAt) + '</span>' +
+            '<div class="item-actions"><button class="btn btn-danger btn-sm" onclick="deleteItem(\'' + item.id + '\')">' + escapeHtml(t('btnDelete')) + '</button></div>' +
+            '</div>';
+        }).join('');
+      }
+
+      // Load config
+      return api('/api/admin/config');
+    })
+    .then(function(cfgData) {
+      cloudConfig = cfgData.config || {};
+      renderConfigEditor(cloudConfig);
+    })
+    .catch(function(e) {
+      toast(t('toastError') + ': ' + e.message);
+    });
+}
+
+function renderConfigEditor(config) {
+  var grid = document.getElementById('configGrid');
+  var labels = I18N[lang].configLabels;
+  var keys = ['siteTitle','loadingText','emptyTitle','emptyDesc','errorTitle','errorDesc','assignedLabel','userLabel','imgFailTitle','imgFailDesc','videoLinkText','allAssignedBadge','unassignedBadge'];
+
+  grid.innerHTML = keys.map(function(key) {
+    var cfg = config[key] || {};
+    var zhVal = cfg.zh || '';
+    var enVal = cfg.en || '';
+    return '<div class="config-field">' +
+      '<label>' + escapeHtml(labels[key] || key) + '</label>' +
+      '<input type="text" data-cfg="' + key + '" data-lang="zh" value="' + escapeAttr(zhVal) + '" placeholder="中文">' +
+      '<input type="text" data-cfg="' + key + '" data-lang="en" value="' + escapeAttr(enVal) + '" placeholder="EN">' +
+      '</div>';
+  }).join('');
+}
+
+function saveConfig() {
+  var newConfig = {};
+  document.querySelectorAll('#configGrid input[data-cfg]').forEach(function(input) {
+    var key = input.dataset.cfg;
+    var l = input.dataset.lang;
+    if (!newConfig[key]) newConfig[key] = {};
+    newConfig[key][l] = input.value;
+  });
+
+  apiPut('/api/admin/config', { config: newConfig })
+    .then(function(data) {
+      cloudConfig = data.config || newConfig;
+      applyI18n();
+      toast(t('toastConfigSaved'));
+    })
+    .catch(function(e) {
+      toast(t('toastError') + ': ' + e.message);
+    });
+}
+
+function addTextItems() {
+  var text = document.getElementById('textContent').value.trim();
+  if (!text) { toast(t('toastEmpty')); return; }
+  var lines = text.split('\n').map(function(s) { return s.trim(); }).filter(function(s) { return s; });
+
+  apiPost('/api/admin/items/batch', { items: lines })
+    .then(function() {
+      document.getElementById('textContent').value = '';
+      toast(t('toastAdded') + ' (' + lines.length + ')');
+      loadAdminData();
+    })
+    .catch(function(e) {
+      toast(t('toastError') + ': ' + e.message);
+    });
+}
+
+function addMediaItem(type) {
+  var url = document.getElementById(type + 'Content').value.trim();
+  var desc = document.getElementById(type + 'Desc').value.trim();
+  if (!url) { toast(t('toastEmpty')); return; }
+
+  apiPost('/api/admin/items', { type: type, content: url, description: desc })
+    .then(function() {
+      document.getElementById(type + 'Content').value = '';
+      document.getElementById(type + 'Desc').value = '';
+      toast(t('toastAdded'));
+      loadAdminData();
+    })
+    .catch(function(e) {
+      toast(t('toastError') + ': ' + e.message);
+    });
+}
+
+function deleteItem(id) {
+  if (!confirm(t('confirmDelete'))) return;
+  apiDelete('/api/admin/items/' + id)
+    .then(function() {
+      toast(t('toastDeleted'));
+      loadAdminData();
+    })
+    .catch(function(e) {
+      toast(t('toastError') + ': ' + e.message);
+    });
+}
+
+function resetAll() {
+  if (!confirm(t('confirmReset'))) return;
+  apiPost('/api/admin/reset', {})
+    .then(function() {
+      toast(t('toastReset'));
+      loadAdminData();
+    })
+    .catch(function(e) {
+      toast(t('toastError') + ': ' + e.message);
+    });
+}
+
+// ===== Init =====
+setLang(lang, true);
+route();
+</script>
+</body>
+</html>
